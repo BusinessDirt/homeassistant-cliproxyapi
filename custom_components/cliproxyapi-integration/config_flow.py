@@ -1,4 +1,5 @@
-import aiohttp
+"""Configure the CLIProxyAPI integration."""
+
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -7,6 +8,14 @@ from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
+)
+
+from .api import (
+    CLIProxyAPIAuthenticationError,
+    CLIProxyAPIClient,
+    CLIProxyAPIConnectionError,
+    CLIProxyAPIEndpointNotFoundError,
+    CLIProxyAPIResponseError,
 )
 
 SCHEMA = vol.Schema(
@@ -20,6 +29,7 @@ SCHEMA = vol.Schema(
     }
 )
 
+
 class CLIProxyAPIIntegrationConfigFlow(config_entries.ConfigFlow, domain="cliproxyapi-integration"):
     VERSION = 1
 
@@ -29,32 +39,23 @@ class CLIProxyAPIIntegrationConfigFlow(config_entries.ConfigFlow, domain="clipro
         if user_input is not None:
             base_url = user_input["base_url"].strip().rstrip("/")
             key = user_input["management_key"].strip()
-            session = async_get_clientsession(self.hass)
+            client = CLIProxyAPIClient(base_url, key, async_get_clientsession(self.hass))
 
             try:
-                async with session.get(
-                    f"{base_url}/v8/management/server/server-id",
-                    headers={ "Authorization": f"Bearer {key}" },
-                    timeout=aiohttp.ClientTimeout(total=5),
-                    allow_redirects=False,
-                ) as response:
-                    if response.status in (401, 403):
-                        errors["base"] = "management_denied"
-                    elif response.status == 404:
-                        errors["base"] = "endpoint_missing"
-                    elif response.status != 200:
-                        errors["base"] = "cannot_connect"
-                    elif not (await response.json()).get("server-id"):
-                        errors["base"] = "unexpected_response"
-            except (aiohttp.ContentTypeError, ValueError, AttributeError):
-                errors["base"] = "unexpected_response"
-            except (aiohttp.ClientError, TimeoutError):
+                await client.async_get_config()
+            except CLIProxyAPIAuthenticationError:
+                errors["base"] = "management_denied"
+            except CLIProxyAPIEndpointNotFoundError:
+                errors["base"] = "endpoint_missing"
+            except CLIProxyAPIConnectionError:
                 errors["base"] = "cannot_connect"
+            except CLIProxyAPIResponseError:
+                errors["base"] = "unexpected_response"
 
             if not errors:
                 return self.async_create_entry(
                     title="CLIProxyAPI Integration",
-                    data={ "base_url": base_url, "management_key": key },
+                    data={"base_url": base_url, "management_key": key},
                 )
 
         return self.async_show_form(

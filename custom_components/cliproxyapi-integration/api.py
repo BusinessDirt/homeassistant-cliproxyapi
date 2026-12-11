@@ -1,0 +1,63 @@
+"""Async client for the CLIProxyAPI v8 management API."""
+
+import aiohttp
+
+
+class CLIProxyAPIError(Exception):
+    """Base class for management API errors."""
+
+
+class CLIProxyAPIConnectionError(CLIProxyAPIError):
+    """The server could not be reached or returned an HTTP error."""
+
+
+class CLIProxyAPIAuthenticationError(CLIProxyAPIError):
+    """The management API denied access."""
+
+
+class CLIProxyAPIEndpointNotFoundError(CLIProxyAPIError):
+    """The requested management endpoint was not found."""
+
+
+class CLIProxyAPIResponseError(CLIProxyAPIError):
+    """The server returned an invalid response."""
+
+
+class CLIProxyAPIClient:
+    """Make authenticated requests using a caller-owned aiohttp session."""
+
+    def __init__(self, base_url: str, management_key: str, session: aiohttp.ClientSession) -> None:
+        self._base_url = f"{base_url.rstrip('/')}/v8/management"
+        self._management_key = management_key
+        self._session = session
+
+    async def _request(self, method: str, path: str, **kwargs):
+        """Send a request and decode its JSON response."""
+        try:
+            async with self._session.request(
+                method,
+                f"{self._base_url}/{path.lstrip('/')}",
+                headers={"Authorization": f"Bearer {self._management_key}"},
+                timeout=aiohttp.ClientTimeout(total=5),
+                allow_redirects=False,
+                **kwargs,
+            ) as response:
+                if response.status in (401, 403):
+                    raise CLIProxyAPIAuthenticationError
+                if response.status == 404:
+                    raise CLIProxyAPIEndpointNotFoundError
+                if response.status != 200:
+                    raise CLIProxyAPIConnectionError(f"HTTP {response.status}")
+                try:
+                    return await response.json()
+                except (aiohttp.ContentTypeError, ValueError, UnicodeDecodeError) as err:
+                    raise CLIProxyAPIResponseError from err
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise CLIProxyAPIConnectionError from err
+
+    async def async_get_config(self) -> dict:
+        """Return the v8 configuration for connection validation."""
+        result = await self._request("GET", "config")
+        if not isinstance(result, dict):
+            raise CLIProxyAPIResponseError
+        return result
