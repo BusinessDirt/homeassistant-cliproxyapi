@@ -85,3 +85,19 @@ class CLIProxyAPIClient:
         ):
             raise CLIProxyAPIResponseError
         return models
+
+    async def async_get_model_ids(self) -> set[str]:
+        """Collect unique registered model IDs for enabled credentials."""
+        credentials = await self.async_get_credentials()
+        model_ids = set()
+        for credential in credentials:
+            if not isinstance(credential, dict):
+                raise CLIProxyAPIResponseError
+            if credential.get("disabled") is True:
+                continue
+            name = credential.get("id") or credential.get("name")
+            if not isinstance(name, str) or not name:
+                raise CLIProxyAPIResponseError
+            models = await self.async_get_credential_models(name)
+            model_ids.update(model["id"] for model in models)
+        return model_ids
