@@ -68,3 +68,20 @@ class CLIProxyAPIClient:
         if not isinstance(result, dict) or not isinstance(result.get("files"), list):
             raise CLIProxyAPIResponseError
         return result["files"]
+
+    async def async_get_credential_models(self, credential: str) -> list:
+        """Return the model definitions registered for one credential."""
+        result = await self._request(
+            "GET", "credentials/models", params={"name": credential}
+        )
+        if not isinstance(result, dict) or not isinstance(result.get("models"), list):
+            raise CLIProxyAPIResponseError
+        models = result["models"]
+        if any(
+            not isinstance(model, dict)
+            or not isinstance(model.get("id"), str)
+            or not model["id"]
+            for model in models
+        ):
+            raise CLIProxyAPIResponseError
+        return models
