@@ -1,0 +1,19 @@
+{
+    "config": {
+        "step": {
+            "user": {
+                "title": "Connect to CLIProxyAPI",
+                "data": {
+                    "base_url": "Base URL",
+                    "management_key": "Management API key"
+                }
+            }
+        },
+        "error": {
+            "management_denied": "Access denied. Check the key and remote management settings.",
+            "endpoint_missing": "Management API v8 endpoint not found. Check the URL and server version.",
+            "cannot_connect": "Could not connect to CLIProxyAPI.",
+            "unexpected_response": "The server did not return a valid CLIProxyAPI response."
+        }
+    }
+}
