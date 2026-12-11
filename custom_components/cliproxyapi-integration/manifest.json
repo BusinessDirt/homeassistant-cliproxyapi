@@ -1,0 +1,9 @@
+{
+    "domain": "cliproxyapi-integration",
+    "name": "CLIProxyAPI Integration",
+    "version": "0.1.0",
+    "config_flow": true,
+    "single_config_entry": true,
+    "integration_type": "helper",
+    "iot_class": "calculated"
+}
