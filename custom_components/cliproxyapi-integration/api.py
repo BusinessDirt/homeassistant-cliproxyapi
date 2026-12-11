@@ -61,3 +61,10 @@ class CLIProxyAPIClient:
         if not isinstance(result, dict):
             raise CLIProxyAPIResponseError
         return result
+
+    async def async_get_credentials(self) -> list:
+        """Return credential records from the management API."""
+        result = await self._request("GET", "credentials")
+        if not isinstance(result, dict) or not isinstance(result.get("files"), list):
+            raise CLIProxyAPIResponseError
+        return result["files"]
