@@ -7,9 +7,12 @@ All paths below are GET requests relative to `/v8/management`. Send the plaintex
 | Path | Consumer and response |
 | --- | --- |
 | /server/server-id | Setup checks the deployment UUID in the server-id field without consuming telemetry. Aliases of the same deployment share a unique ID. |
-| /observability/usage/queue?count=100 | Polls return an array of up to 100 oldest events. An empty array indicates an empty queue. Each valid event contributes one request, its boolean failed flag and tokens.total_tokens. |
+| /observability/usage/queue?count=100 | Polls return an array of up to 100 oldest events. An empty array indicates an empty queue. Each valid event contributes one request, its boolean failed flag and tokens.total_tokens. Input and output sensors separately accumulate tokens.input_tokens and tokens.output_tokens. Missing breakdown fields contribute zero. |
+| /config/api-keys | Upstream provider groups and their key entries. An omitted subtree returns 404. Project the response to a count and effective model policies in memory. |
+| /config/routing/force-model-prefix | Determines whether prefixed routes also publish a bare ID. An omitted setting defaults to false. |
+| /routing/model-definitions/<channel> | Supplies a channel catalog when native provider keys inherit their model list. |
 | /credentials | Existing diagnostic gauge counts entries in files. |
-| /credentials/models?name=… | Existing model gauge counts distinct model IDs across enabled credentials. |
+| /credentials/models?name=… | Union the registered credential model IDs with the provider inventory before counting. |
 
 The v8 config tree includes observability.usage. Enable usage-statistics-enabled and set redis-usage-queue-retention-seconds above the polling interval and anticipated downtime (default 60 seconds, maximum 3600). Application and request logs under /observability/logs can contain sensitive data. The integration uses only the fields above. Diagnostics expose aggregate counts and polling health.
 
@@ -23,6 +26,8 @@ Restore entry-specific totals before the first pop. Process bounded batches per 
 
 A config entry owns one coordinator and service device. Legacy entries acquire the proxy UUID on their next setup. The entry ID remains the prefix of entity unique IDs and the checkpoint filename. Reauthentication verifies the deployment UUID before replacing credentials. Setup and reauthentication use the shared Home Assistant HTTP session. Polling uses a Home Assistant-managed session with additional middleware to suppress aiohttp's automatic retry after a dropped connection. Requests disable redirects.
 
-The checkpoint under `.storage/cliproxyapi-integration.<entry_id>` records a schema version and four counters. The coordinator serializes writes, flushes a temporary file and atomically replaces the previous checkpoint. A missing file starts a new counter set. Invalid or unreadable storage stops polling. An outstanding absolute checkpoint survives setup retries in process memory. Removing the config entry deletes its checkpoint.
+The checkpoint under `.storage/cliproxyapi-integration.<entry_id>` records a schema version and six counters. The coordinator serializes writes, flushes a temporary file and atomically replaces the previous checkpoint. A missing file starts a new counter set. Invalid or unreadable storage stops polling. An outstanding absolute checkpoint survives setup retries in process memory. Removing the config entry deletes its checkpoint.
 
 The coordinator processes at most ten batches of 100 per refresh. Transport and storage failures mark sensors unavailable and double the poll interval up to 60 seconds (or the configured interval if longer). A successful refresh restores the configured interval. Authorization failures start Home Assistant reauthentication. Inventory queries run after usage checkpointing. Enabling only usage sensors skips inventory queries.
+
+Version 2 checkpoints add input and output token counters. Loading version 1 preserves all four old counters. Historical events have already been popped, so the two new counters start at zero.

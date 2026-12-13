@@ -33,3 +33,7 @@ mypy -p custom_components.cliproxyapi-integration
 ```
 
 The HTTP transport tests start a temporary server on the loopback interface.
+
+**Provider inventory.** The Provider keys sensor counts configured upstream key entries, including keys in disabled groups. Credentials continues to show the credential-file inventory. Models counts distinct IDs across enabled credentials and provider routes, applying aliases, exclusions and prefixes. For a native provider without an explicit model list, the integration reads its v8 channel catalog. This measures the advertised inventory and can include catalog models a particular account cannot use.
+
+**Token breakdown.** Input tokens and Output tokens accumulate the corresponding values reported in each queue event. Total tokens continues to use the proxy's reported total. Upgrading preserves accumulated totals and starts both breakdown counters at zero. If you previously customized visible sensors, select the new sensors in the integration options.
