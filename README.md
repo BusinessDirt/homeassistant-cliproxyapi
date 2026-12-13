@@ -4,9 +4,21 @@ Track CPA Manager Plus (CPAMP) traffic, estimated USD cost, token usage, cache e
 
 ## Install
 
-1. Configure [CPAMP Manager Server](https://cpamp-docs.seakee.dev/en/operations/manager-server.html) in full mode and confirm that the monitoring page shows usage.
-2. Copy `custom_components/cpamp` into Home Assistant's `custom_components` directory and restart Home Assistant.
-3. In **Settings → Devices & services → Add integration**, select **CPA Manager Plus**. Enter the Manager Server base URL (usually `http://<host>:18317`) and CPAMP admin key. Use HTTPS across untrusted networks.
+Configure [CPAMP Manager Server](https://cpamp-docs.seakee.dev/en/operations/manager-server.html) in full mode and confirm that the monitoring page shows usage. If upgrading from 0.x, read the migration notes below first.
+
+### With HACS
+
+1. Open **HACS → ⋮ → Custom repositories**. Add `https://github.com/BusinessDirt/homeassistant-cliproxyapi` as an **Integration**.
+2. Find **CPA Manager Plus** in HACS and select **Download**.
+3. Restart Home Assistant and follow the setup steps below.
+
+### Manual installation
+
+Copy the repository's `custom_components/cpamp` folder into your Home Assistant configuration directory under `custom_components/`. No release is required. Alternatively, download `cpamp.zip` from [GitHub Releases](https://github.com/BusinessDirt/homeassistant-cliproxyapi/releases) once published and extract it **inside** `/config/custom_components/cpamp/`. Check that `manifest.json` is directly inside `cpamp/`, then restart Home Assistant.
+
+### Setup
+
+Open **Settings → Devices & services → Add integration → CPA Manager Plus**. Enter the Manager Server base URL (usually `http://<host>:18317`) and CPAMP admin key. Use a host reachable from Home Assistant and HTTPS across untrusted networks.
 
 ## Upgrade from 0.x
 
@@ -48,3 +60,9 @@ Today follows Home Assistant's timezone. CPAMP supplies historical totals direct
 ## Development
 
 Use Python 3.13 and the pinned Home Assistant test dependencies. From a virtual environment run `pip install -r requirements-dev.txt`, `pytest`, `ruff check .`, `ruff format --check .`, and `mypy -p custom_components.cpamp`. See [architecture](docs/architecture.md).
+
+## Publish a release
+
+Merge the workflow and intended changes into the default branch (`master`) and push to GitHub. Set `version` in `custom_components/cpamp/manifest.json` to a new `MAJOR.MINOR.PATCH` value for each release. The first release is ready as `1.0.0`.
+
+On GitHub, open **Actions → Release CPA Manager Plus → Run workflow**, select **master**, and click **Run workflow**. This publishes immediately after lint, formatting, type checks, tests and packaging succeed. The workflow uses the repository's GitHub token to create the tag (for example `v1.0.0`) at the selected commit and publish generated notes with `cpamp.zip` for HACS and manual installs. Existing tags are rejected. Pushing commits alone never publishes a release.
