@@ -41,7 +41,9 @@ def client():
 async def test_user_flow(hass, client, error, expected):
     client.async_server_id.side_effect = error
     with (
-        patch.object(import_module(PACKAGE + ".config_flow"), "CLIProxyAPIClient", return_value=client),
+        patch.object(
+            import_module(PACKAGE + ".config_flow"), "CLIProxyAPIClient", return_value=client
+        ),
         patch.object(import_module(PACKAGE), "async_setup_entry", return_value=True),
     ):
         result = await hass.config_entries.flow.async_init(
@@ -102,3 +104,34 @@ async def test_poll_errors(hass, client, error, expected):
     client.async_pop_usage.side_effect = error
     with pytest.raises(expected):
         await coord._async_update_data()
+
+
+async def test_first_refresh_retry_keeps_consumed_batch(hass, client, tmp_path):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id=IDENTITY)
+    coord = co.UsageCoordinator(hass, entry, client)
+    client.async_pop_usage.side_effect = [[EVENT], []]
+    with patch.object(coord.checkpoint, "save", side_effect=OSError):
+        with pytest.raises(UpdateFailed):
+            await coord._async_update_data()
+    replacement = co.UsageCoordinator(hass, entry, client)
+    replacement.checkpoint.path = tmp_path / "checkpoint"
+    await replacement._async_setup()
+    assert (await replacement._async_update_data()).totals.tokens == 9
+    assert replacement.checkpoint.load().requests == 1
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_options_change_visible_sensors(hass, client, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id=IDENTITY)
+    entry.add_to_hass(hass)
+    with patch.object(import_module(PACKAGE), "CLIProxyAPIClient", return_value=client):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            flow["flow_id"], {"interval": 30, "metrics": ["tokens"]}
+        )
+        assert result["type"] == "create_entry"
+        await hass.async_block_till_done()
+        assert entry.runtime_data.metrics == {"tokens"}
+        assert entry.runtime_data.interval == 30

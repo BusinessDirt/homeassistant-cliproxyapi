@@ -27,6 +27,7 @@ class Checkpoint:
 
     def save(self, totals: Totals) -> None:
         """Synchronously replace the checkpoint, propagating write failures."""
+        self.path.parent.mkdir(exist_ok=True)
         with NamedTemporaryFile(dir=self.path.parent, mode="w", delete=False) as handle:
             temp = Path(handle.name)
             try:

@@ -1,5 +1,6 @@
 """Async client for the CLIProxyAPI v8 management API."""
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
@@ -24,6 +25,17 @@ class CLIProxyAPIEndpointNotFoundError(CLIProxyAPIError):
 
 class CLIProxyAPIResponseError(CLIProxyAPIError):
     """The server returned an invalid response."""
+
+
+async def single_attempt(
+    request: aiohttp.ClientRequest,
+    handler: Callable[[aiohttp.ClientRequest], Awaitable[aiohttp.ClientResponse]],
+) -> aiohttp.ClientResponse:
+    """Surface an ambiguous disconnect before aiohttp retries an idempotent GET."""
+    try:
+        return await handler(request)
+    except (aiohttp.ClientOSError, aiohttp.ServerDisconnectedError) as err:
+        raise CLIProxyAPIConnectionError("Queue delivery interrupted") from err
 
 
 class CLIProxyAPIClient:
@@ -93,7 +105,7 @@ class CLIProxyAPIClient:
         """Collect unique registered model IDs for enabled credentials."""
         if credentials is None:
             credentials = await self.async_get_credentials()
-        model_ids = set()
+        model_ids: set[str] = set()
         for credential in credentials:
             if not isinstance(credential, dict):
                 raise CLIProxyAPIResponseError
@@ -119,7 +131,11 @@ class CLIProxyAPIClient:
 
     async def async_pop_usage(self, count: int) -> list[object]:
         """Pop one bounded batch from the proxy."""
-        result = await self._request("GET", "observability/usage/queue", params={"count": count})
+        result = await self._request(
+            "GET",
+            "observability/usage/queue",
+            params={"count": count},
+        )
         if not isinstance(result, list):
             raise CLIProxyAPIResponseError
         return result

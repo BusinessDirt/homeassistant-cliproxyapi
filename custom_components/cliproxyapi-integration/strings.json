@@ -7,6 +7,13 @@
           "base_url": "Base URL",
           "management_key": "Management API key"
         }
+      },
+      "reauth_confirm": {
+        "title": "Update management credentials",
+        "data": {
+          "base_url": "Base URL",
+          "management_key": "Management API key"
+        }
       }
     },
     "error": {
@@ -17,7 +24,9 @@
       "invalid_input": "Enter an HTTP or HTTPS base URL and a nonempty management key."
     },
     "abort": {
-      "already_configured": "This deployment is already configured."
+      "already_configured": "This deployment is already configured.",
+      "wrong_account": "The URL belongs to a different deployment.",
+      "reauth_successful": "Management credentials updated."
     }
   },
   "options": {

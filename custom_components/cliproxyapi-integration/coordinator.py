@@ -1,5 +1,6 @@
 """Consume bounded batches and publish durable counts."""
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import timedelta
@@ -48,7 +49,14 @@ class UsageCoordinator(DataUpdateCoordinator[Snapshot]):
             Path(hass.config.path(".storage", f"{DOMAIN}.{entry.entry_id}"))
         )
         self.totals = Totals()
-        self.pending: Totals | None = None
+        self._lock = asyncio.Lock()
+        # Setup retries recreate the coordinator while HA stays alive.
+        self._outstanding: dict[str, Totals] = hass.data.setdefault(DOMAIN, {})
+
+    @property
+    def pending(self) -> Totals | None:
+        """Return the absolute checkpoint awaiting durable storage."""
+        return self._outstanding.get(self.entry.entry_id)
 
     async def _async_setup(self) -> None:
         try:
@@ -65,19 +73,27 @@ class UsageCoordinator(DataUpdateCoordinator[Snapshot]):
 
     async def flush(self) -> None:
         """Retry the exact absolute checkpoint before any further pop."""
+        async with self._lock:
+            await self._flush_locked()
+
+    async def _flush_locked(self) -> None:
         if self.pending is not None:
             await self.hass.async_add_executor_job(self.checkpoint.save, self.pending)
             self.totals = self.pending
-            self.pending = None
+            del self._outstanding[self.entry.entry_id]
 
     async def _async_update_data(self) -> Snapshot:
+        async with self._lock:
+            return await self._poll_locked()
+
+    async def _poll_locked(self) -> Snapshot:
         try:
-            await self.flush()
+            await self._flush_locked()
             for _ in range(10):
                 events = await self.client.async_pop_usage(BATCH_SIZE)
                 if events:
-                    self.pending = self.totals.accumulate(events)
-                    await self.flush()
+                    self._outstanding[self.entry.entry_id] = self.totals.accumulate(events)
+                    await self._flush_locked()
                 if len(events) < BATCH_SIZE:
                     break
             credentials_count = models_count = None
