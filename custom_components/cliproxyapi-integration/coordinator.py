@@ -27,6 +27,7 @@ class Snapshot:
     totals: Totals
     credentials_count: int | None
     models_count: int | None
+    provider_keys_count: int | None
 
 
 class UsageCoordinator(DataUpdateCoordinator[Snapshot]):
@@ -96,12 +97,19 @@ class UsageCoordinator(DataUpdateCoordinator[Snapshot]):
                     await self._flush_locked()
                 if len(events) < BATCH_SIZE:
                     break
-            credentials_count = models_count = None
+            credentials_count = models_count = provider_keys_count = None
+            model_ids: set[str] = set()
             if self.metrics.intersection({"credentials_count", "models_count"}):
                 credentials = await self.client.async_get_credentials()
                 credentials_count = len(credentials)
                 if "models_count" in self.metrics:
-                    models_count = len(await self.client.async_get_model_ids(credentials))
+                    model_ids = await self.client.async_get_model_ids(credentials)
+            if self.metrics.intersection({"provider_keys_count", "models_count"}):
+                providers = await self.client.async_get_providers()
+                provider_keys_count = providers.count
+                if "models_count" in self.metrics:
+                    model_ids.update(await self.client.async_provider_models(providers))
+                    models_count = len(model_ids)
         except CLIProxyAPIAuthenticationError as err:
             raise ConfigEntryAuthFailed("Management access denied") from err
         except (OSError, CLIProxyAPIError) as err:
@@ -109,4 +117,4 @@ class UsageCoordinator(DataUpdateCoordinator[Snapshot]):
             self.update_interval = min(current * 2, timedelta(seconds=max(self.interval, 60)))
             raise UpdateFailed("Usage refresh failed") from err
         self.update_interval = timedelta(seconds=self.interval)
-        return Snapshot(self.totals, credentials_count, models_count)
+        return Snapshot(self.totals, credentials_count, models_count, provider_keys_count)

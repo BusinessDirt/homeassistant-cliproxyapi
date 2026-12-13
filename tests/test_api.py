@@ -42,3 +42,53 @@ async def test_queue_transport(socket_enabled, aiohttp_server, mode):
             with pytest.raises(errors[mode]):
                 await client.async_pop_usage(100)
     assert len(calls) == 1
+
+
+async def test_provider_models_inherit_override_and_deduplicate():
+    from unittest.mock import AsyncMock, Mock
+
+    client = api.CLIProxyAPIClient("https://proxy.invalid", "key", Mock())
+    groups = {
+        "openai-compatibility": [
+            {
+                "models": [{"name": "remote", "alias": "public"}],
+                "keys": [{"api-key": "private"}, {"api-key": "private2", "models": None}],
+            },
+            {"disabled": True, "models": [{"name": "hidden"}], "keys": [{"api-key": "disabled"}]},
+            {"keys": [], "models": [{"name": "keyless"}]},
+        ],
+        "claude": [
+            {
+                "keys": [{"api-key": "c1"}, {"api-key": "c2", "models": [{"name": "special"}]}],
+                "excluded-models": ["omit*"],
+                "prefix": "team",
+            }
+        ],
+    }
+    client._request = AsyncMock(
+        side_effect=[groups, True, {"models": [{"id": "base"}, {"id": "omitted"}]}]
+    )
+    providers = await client.async_get_providers()
+    assert providers.count == 5
+    assert "private" not in repr(providers)
+    assert await client.async_provider_models(providers) == {
+        "public",
+        "keyless",
+        "team/base",
+        "team/special",
+    }
+    assert [call.args[1] for call in client._request.await_args_list] == [
+        "config/api-keys",
+        "config/routing/force-model-prefix",
+        "routing/model-definitions/claude",
+    ]
+
+
+async def test_absent_provider_section():
+    from unittest.mock import AsyncMock, Mock
+
+    client = api.CLIProxyAPIClient("https://proxy.invalid", "key", Mock())
+    client._request = AsyncMock(side_effect=api.CLIProxyAPIEndpointNotFoundError)
+    providers = await client.async_get_providers()
+    assert providers.count == 0
+    assert not await client.async_provider_models(providers)

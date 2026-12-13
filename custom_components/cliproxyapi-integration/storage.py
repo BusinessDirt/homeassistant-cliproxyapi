@@ -21,9 +21,19 @@ class Checkpoint:
                 record = json.load(handle)
         except FileNotFoundError:
             return Totals()
-        if not isinstance(record, dict) or record.get("version") != 1:
+        if not isinstance(record, dict) or record.get("version") not in (1, 2):
             raise ValueError("Invalid checkpoint version")
-        return Totals.restore(record.get("totals"))
+        counters = record.get("totals")
+        if record["version"] == 1:
+            if not isinstance(counters, dict) or set(counters) != {
+                "requests",
+                "tokens",
+                "failed",
+                "malformed",
+            }:
+                raise ValueError("Invalid legacy checkpoint")
+            counters = {**counters, "input_tokens": 0, "output_tokens": 0}
+        return Totals.restore(counters)
 
     def save(self, totals: Totals) -> None:
         """Synchronously replace the checkpoint, propagating write failures."""
@@ -31,7 +41,7 @@ class Checkpoint:
         with NamedTemporaryFile(dir=self.path.parent, mode="w", delete=False) as handle:
             temp = Path(handle.name)
             try:
-                json.dump({"version": 1, "totals": totals.counters()}, handle)
+                json.dump({"version": 2, "totals": totals.counters()}, handle)
                 handle.flush()
                 os.fsync(handle.fileno())
                 handle.close()

@@ -1,10 +1,14 @@
 """Async client for the CLIProxyAPI v8 management API."""
 
 from collections.abc import Awaitable, Callable
+from fnmatch import fnmatchcase
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 
 import aiohttp
+
+from .providers import Providers, parse_providers
 
 
 class CLIProxyAPIError(Exception):
@@ -139,3 +143,56 @@ class CLIProxyAPIClient:
         if not isinstance(result, list):
             raise CLIProxyAPIResponseError
         return result
+
+    async def async_get_providers(self) -> Providers:
+        """Read only the upstream key subtree. An omitted subtree returns 404."""
+        try:
+            data = await self._request("GET", "config/api-keys")
+        except CLIProxyAPIEndpointNotFoundError:
+            return Providers(0, frozenset())
+        try:
+            return parse_providers(data)
+        except ValueError as err:
+            raise CLIProxyAPIResponseError from err
+
+    async def async_provider_models(self, providers: Providers) -> set[str]:
+        """Resolve configured aliases and inherited catalogs once per channel."""
+        force_prefix = False
+        if any(route.prefix for route in providers.routes):
+            try:
+                force_prefix = await self._request("GET", "config/routing/force-model-prefix")
+            except CLIProxyAPIEndpointNotFoundError:
+                pass
+            if not isinstance(force_prefix, bool):
+                raise CLIProxyAPIResponseError
+        catalogs: dict[str, tuple[tuple[str, str], ...]] = {}
+        ids: set[str] = set()
+        for route in providers.routes:
+            models = route.models
+            if not models and route.channel != "openai-compatibility":
+                channel = "gemini" if route.channel == "interactions" else route.channel
+                if channel not in catalogs:
+                    data = await self._request(
+                        "GET", "routing/model-definitions/" + quote(channel, safe="")
+                    )
+                    if not isinstance(data, dict) or not isinstance(data.get("models"), list):
+                        raise CLIProxyAPIResponseError
+                    catalog = []
+                    for model in data["models"]:
+                        if not isinstance(model, dict) or not isinstance(model.get("id"), str):
+                            raise CLIProxyAPIResponseError
+                        catalog.append((model["id"], model["id"]))
+                    catalogs[channel] = tuple(catalog)
+                models = catalogs[channel]
+            for name, alias in models:
+                if any(
+                    fnmatchcase(value.lower(), pattern.lower())
+                    for value in (name, alias)
+                    for pattern in route.excluded
+                ):
+                    continue
+                if not route.prefix or not force_prefix or route.prefix == alias:
+                    ids.add(alias)
+                if route.prefix:
+                    ids.add(f"{route.prefix}/{alias}")
+        return ids

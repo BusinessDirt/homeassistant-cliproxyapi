@@ -1,6 +1,10 @@
 """Numeric usage and inventory sensors."""
 
-from homeassistant.components.sensor import SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -11,7 +15,7 @@ from . import UsageEntry
 from .const import DOMAIN, METRICS
 from .coordinator import UsageCoordinator
 
-INVENTORY = {"credentials_count", "models_count"}
+INVENTORY = {"credentials_count", "models_count", "provider_keys_count"}
 DESCRIPTIONS = tuple(
     SensorEntityDescription(
         key=key,
@@ -25,6 +29,8 @@ DESCRIPTIONS = tuple(
         native_unit_of_measurement={
             "requests": "requests",
             "tokens": "tokens",
+            "input_tokens": "tokens",
+            "output_tokens": "tokens",
             "failed": "requests",
             "malformed": "records",
         }.get(key),
@@ -65,6 +71,8 @@ class UsageSensor(CoordinatorEntity[UsageCoordinator], SensorEntity):
         key = self.entity_description.key
         if key == "credentials_count":
             return snapshot.credentials_count
+        if key == "provider_keys_count":
+            return snapshot.provider_keys_count
         if key == "models_count":
             return snapshot.models_count
         return snapshot.totals.counters()[key]

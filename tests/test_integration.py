@@ -15,7 +15,7 @@ api = import_module(f"{PACKAGE}.api")
 co = import_module(f"{PACKAGE}.coordinator")
 IDENTITY = "ace10fc3-8e99-4af4-a31e-59120285e9af"
 DATA = {"base_url": "https://proxy.invalid", "management_key": "test-key"}
-EVENT = {"tokens": {"total_tokens": 9}, "failed": False}
+EVENT = {"tokens": {"total_tokens": 9, "input_tokens": 6, "output_tokens": 2}, "failed": False}
 
 
 @pytest.fixture
@@ -23,7 +23,9 @@ def client():
     obj = AsyncMock(spec=api.CLIProxyAPIClient)
     obj.async_server_id.return_value = IDENTITY
     obj.async_get_credentials.return_value = []
-    obj.async_get_model_ids.return_value = set()
+    obj.async_get_model_ids.return_value = {"shared", "oauth"}
+    obj.async_get_providers.return_value = api.Providers(2, frozenset())
+    obj.async_provider_models.return_value = {"shared", "provider"}
     obj.async_pop_usage.return_value = []
     return obj
 
@@ -70,6 +72,13 @@ async def test_poll_restart_and_sensors(hass, client, tmp_path):
             "sensor.cliproxyapi_total_tokens"
         )
         assert sensor.state == "9"
+        for name, count in (
+            ("input_tokens", 6),
+            ("output_tokens", 2),
+            ("provider_keys", 2),
+            ("models", 3),
+        ):
+            assert hass.states.get("sensor.cliproxyapi_" + name).state == str(count)
         assert sensor.attributes["state_class"] == "total_increasing"
         assert entry.runtime_data.totals.malformed == 1
         await entry.runtime_data.async_refresh()

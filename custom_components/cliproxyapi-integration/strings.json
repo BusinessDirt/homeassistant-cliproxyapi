@@ -58,6 +58,15 @@
       },
       "models_count": {
         "name": "Models"
+      },
+      "input_tokens": {
+        "name": "Input tokens"
+      },
+      "output_tokens": {
+        "name": "Output tokens"
+      },
+      "provider_keys_count": {
+        "name": "Provider keys"
       }
     }
   }
