@@ -1,0 +1,20 @@
+# Management API and accounting
+
+Verified against [upstream v8 routes](https://github.com/router-for-me/CLIProxyAPI/blob/60c4f9a7395c20c140d244740a766158137efbae/docs/management-api-v8.md), the [HTTP queue handler](https://github.com/router-for-me/CLIProxyAPI/blob/60c4f9a7395c20c140d244740a766158137efbae/internal/api/handlers/management/usage.go), and the [event encoder](https://github.com/router-for-me/CLIProxyAPI/blob/60c4f9a7395c20c140d244740a766158137efbae/internal/redisqueue/plugin.go).
+
+All paths below are GET requests relative to `/v8/management`. Send the plaintext management secret in `Authorization: Bearer <key>`. The server also accepts `X-Management-Key: <key>`. Use HTTPS across untrusted networks. Configure a management secret and allow remote management when HA connects from another host or container. Home mode disables local management. See the [access guide](https://help.router-for.me/management/api).
+
+| Path | Consumer and response |
+| --- | --- |
+| /server/server-id | Setup checks the deployment UUID in the server-id field without consuming telemetry. Aliases of the same deployment share a unique ID. |
+| /observability/usage/queue?count=100 | Polls return an array of up to 100 oldest events. An empty array indicates an empty queue. Each valid event contributes one request, its boolean failed flag and tokens.total_tokens. |
+| /credentials | Existing diagnostic gauge counts entries in files. |
+| /credentials/models?name=… | Existing model gauge counts distinct model IDs across enabled credentials. |
+
+The v8 config tree includes observability.usage. Enable usage-statistics-enabled and set redis-usage-queue-retention-seconds above the polling interval and anticipated downtime (default 60 seconds, maximum 3600). Application and request logs under /observability/logs can contain sensitive data. The integration uses only the fields above. Diagnostics expose aggregate counts and polling health.
+
+## Delivery and restart behavior
+
+Run one consumer per proxy. The in-memory queue expires records and pops events before sending its response. A process crash between pop and disk commit, an ambiguous network failure, competing readers or an outage longer than retention can cause undercounts. Exactly-once delivery would require upstream acknowledgement or replay.
+
+Restore entry-specific totals before the first pop. Process bounded batches per refresh, save each absolute checkpoint atomically before fetching more or publishing states, and retain an unsaved checkpoint in memory for retry. Retry failed saves before touching the queue. Track malformed records separately while counting valid siblings. Never deduplicate by request ID because several usage events can share one. Options select visible metrics independently of accumulation. Storage contains only numeric counters.
