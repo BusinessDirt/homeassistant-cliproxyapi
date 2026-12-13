@@ -1,5 +1,8 @@
 """Async client for the CLIProxyAPI v8 management API."""
 
+from typing import Any
+from uuid import UUID
+
 import aiohttp
 
 
@@ -31,7 +34,7 @@ class CLIProxyAPIClient:
         self._management_key = management_key
         self._session = session
 
-    async def _request(self, method: str, path: str, **kwargs):
+    async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
         """Send a request and decode its JSON response."""
         try:
             async with self._session.request(
@@ -55,21 +58,23 @@ class CLIProxyAPIClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CLIProxyAPIConnectionError from err
 
-    async def async_get_config(self) -> dict:
+    async def async_get_config(self) -> dict[str, Any]:
         """Return the v8 configuration for connection validation."""
         result = await self._request("GET", "config")
         if not isinstance(result, dict):
             raise CLIProxyAPIResponseError
         return result
 
-    async def async_get_credentials(self) -> list:
+    async def async_get_credentials(self) -> list[dict[str, Any]]:
         """Return credential records from the management API."""
         result = await self._request("GET", "credentials")
         if not isinstance(result, dict) or not isinstance(result.get("files"), list):
             raise CLIProxyAPIResponseError
-        return result["files"]
+        if any(not isinstance(item, dict) for item in result["files"]):
+            raise CLIProxyAPIResponseError
+        return list(result["files"])
 
-    async def async_get_credential_models(self, credential: str) -> list:
+    async def async_get_credential_models(self, credential: str) -> list[dict[str, Any]]:
         """Return the model definitions registered for one credential."""
         result = await self._request(
             "GET", "credentials/models", params={"name": credential}
@@ -84,11 +89,12 @@ class CLIProxyAPIClient:
             for model in models
         ):
             raise CLIProxyAPIResponseError
-        return models
+        return list(models)
 
-    async def async_get_model_ids(self) -> set[str]:
+    async def async_get_model_ids(self, credentials: list[dict[str, Any]] | None = None) -> set[str]:
         """Collect unique registered model IDs for enabled credentials."""
-        credentials = await self.async_get_credentials()
+        if credentials is None:
+            credentials = await self.async_get_credentials()
         model_ids = set()
         for credential in credentials:
             if not isinstance(credential, dict):
@@ -101,3 +107,21 @@ class CLIProxyAPIClient:
             models = await self.async_get_credential_models(name)
             model_ids.update(model["id"] for model in models)
         return model_ids
+
+    async def async_server_id(self) -> str:
+        """Validate the deployment without popping usage events."""
+        result = await self._request("GET", "server/server-id")
+        value = result.get("server-id") if isinstance(result, dict) else None
+        if not isinstance(value, str):
+            raise CLIProxyAPIResponseError
+        try:
+            return str(UUID(value))
+        except ValueError as err:
+            raise CLIProxyAPIResponseError from err
+
+    async def async_pop_usage(self, count: int) -> list[object]:
+        """Pop one bounded batch from the proxy."""
+        result = await self._request("GET", "observability/usage/queue", params={"count": count})
+        if not isinstance(result, list):
+            raise CLIProxyAPIResponseError
+        return result
