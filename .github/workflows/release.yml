@@ -1,0 +1,61 @@
+name: Release CPA Manager Plus
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cpamp-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require master
+        run: test "$GITHUB_REF" = refs/heads/master
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy -p custom_components.cpamp
+      - run: python -m pytest -q
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Package the verified commit
+        run: |
+          version=$(jq -er 'select(.domain == "cpamp") | .version' custom_components/cpamp/manifest.json)
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          jq -e '.zip_release and .filename == "cpamp.zip"' hacs.json
+          git archive --format=zip --output=cpamp.zip HEAD:custom_components/cpamp
+          unzip -t cpamp.zip
+          unzip -p cpamp.zip manifest.json | cmp - custom_components/cpamp/manifest.json
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            echo "::error::Tag $TAG exists. Bump the manifest version before releasing."
+            exit 1
+          fi
+          gh release create "$TAG" cpamp.zip --target "$GITHUB_SHA" \
+            --title "CPA Manager Plus $TAG" --generate-notes
