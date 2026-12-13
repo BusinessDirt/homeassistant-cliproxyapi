@@ -1,8 +1,16 @@
 """Configure the CLIProxyAPI integration."""
 
+from typing import Any
+
+from yarl import URL
 import voluptuous as vol
 
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigFlowResult
+from homeassistant.core import callback
+
+from .options_flow import UsageOptionsFlow
+from .const import DOMAIN
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     TextSelector,
@@ -30,10 +38,19 @@ SCHEMA = vol.Schema(
 )
 
 
-class CLIProxyAPIIntegrationConfigFlow(config_entries.ConfigFlow, domain="cliproxyapi-integration"):
+class CLIProxyAPIIntegrationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Connect to a single CLIProxyAPI deployment."""
+
     VERSION = 1
 
-    async def async_step_user(self, user_input=None):
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> UsageOptionsFlow:
+        """Create the options flow."""
+        return UsageOptionsFlow()
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Validate a management endpoint and create its entry."""
         errors = {}
 
         if user_input is not None:
@@ -42,7 +59,13 @@ class CLIProxyAPIIntegrationConfigFlow(config_entries.ConfigFlow, domain="clipro
             client = CLIProxyAPIClient(base_url, key, async_get_clientsession(self.hass))
 
             try:
-                await client.async_get_config()
+                url = URL(base_url)
+                if (url.scheme not in {"http", "https"} or not url.host or url.user is not None
+                    or url.query_string or url.fragment or not key or url.port is None):
+                    raise ValueError
+                identity = await client.async_server_id()
+            except ValueError:
+                errors["base"] = "invalid_input"
             except CLIProxyAPIAuthenticationError:
                 errors["base"] = "management_denied"
             except CLIProxyAPIEndpointNotFoundError:
@@ -53,6 +76,8 @@ class CLIProxyAPIIntegrationConfigFlow(config_entries.ConfigFlow, domain="clipro
                 errors["base"] = "unexpected_response"
 
             if not errors:
+                await self.async_set_unique_id(identity)
+                self._abort_if_unique_id_configured()
                 return self.async_create_entry(
                     title="CLIProxyAPI Integration",
                     data={"base_url": base_url, "management_key": key},
