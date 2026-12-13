@@ -19,3 +19,9 @@ The supplied Postman collection lists endpoint families without response example
 Each report has one coordinator per entry. Enabled entities share its response. At most two requests per entry run concurrently. Reports without active listeners stay idle after setup. Failures affect the corresponding report and transient failures increase its refresh interval. The integration stores only projected scalars in coordinator data. Diagnostics report refresh health and omit credentials, URLs, raw event records and error messages.
 
 The CPAMP domain requires a new entry because Manager Server has a different URL, authentication authority and accounting source. The upgrade procedure keeps old recorder history separate.
+
+## Child devices
+
+The local-day query includes `credential_stats` and `api_key_stats` when usage devices are enabled. All children subscribe to the same coordinator. The compact history query keeps its original size. The integration hashes the CPAMP credential row ID or client key hash and scopes each device identifier to the config entry and identity type. Rows without an attributable identity are skipped. The projection retains a short device label and scalar fields only.
+
+Home Assistant links children through `via_device`. On reload the device registry restores previously discovered identities. A complete daily response without a known identity resets its counters. Explicit archive coverage limitations leave the affected breakdown unknown.

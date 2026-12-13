@@ -1,6 +1,6 @@
 # CPA Manager Plus for Home Assistant
 
-Track CPA Manager Plus (CPAMP) traffic, estimated USD cost, token usage, cache efficiency, latency and collector health. The integration provides 97 sensors and 6 binary sensors. It enables 27 common metrics by default and shares four reports between them.
+Track CPA Manager Plus (CPAMP) traffic, estimated USD cost, token usage, cache efficiency, latency and collector health. The integration provides 97 manager sensors and 6 binary sensors. It enables 27 common metrics by default and shares four reports between them.
 
 ## Install
 
@@ -11,6 +11,16 @@ Track CPA Manager Plus (CPAMP) traffic, estimated USD cost, token usage, cache e
 ## Upgrade from 0.x
 
 Disable the old CLIProxyAPI entry before starting the CPAMP collector. Both consumers draw from the same queue and can split usage events. Install the new directory and add a fresh CPAMP entry. Existing recorder history belongs to the old entities. New totals reflect CPAMP's available history, including events collected while Home Assistant was offline. Update dashboards and automations to use the new entity IDs.
+
+## Credential and API key devices
+
+Open the CPA Manager Plus integration's device list. Each credential and client API key with recorded traffic today has its own device linked to the manager. New devices appear on the next daily analytics refresh. Known devices survive restarts. An idle device shows zero daily counters after midnight, with unknown latency, success rate and last activity.
+
+Each device enables six sensors by default — requests, failures, input tokens, output tokens, total tokens and estimated cost. Enable successful requests, success rate, cached tokens, cache reads, cache creation, average latency, last activity and model count from the device page.
+
+Names use the first eight hexadecimal characters of the CPAMP credential index or client key hash when available. Otherwise the integration derives a short fingerprint. You can rename devices in Home Assistant. Credential and client key reports describe the same traffic from two perspectives. Adding their totals together would double count requests.
+
+Turn off **Create daily usage devices** in integration options to omit these breakdowns. Large deployments can use this setting to reduce the number of entities and the size of the analytics response.
 
 ## Sensors and polling
 
