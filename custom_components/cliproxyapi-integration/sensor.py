@@ -1,82 +1,51 @@
-"""Sensors for CLIProxyAPI."""
+"""Numeric usage and inventory sensors."""
 
-from datetime import timedelta
-import logging
+from homeassistant.components.sensor import SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.entity import EntityCategory
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from . import UsageEntry
+from .const import DOMAIN, METRICS
+from .coordinator import UsageCoordinator
 
-from .api import CLIProxyAPIClient, CLIProxyAPIError
-
-_LOGGER = logging.getLogger(__name__)
-SCAN_INTERVAL = timedelta(seconds=60)
-
-
-async def async_setup_entry(hass, entry, async_add_entities):
-    """Set up the credentials sensor for a config entry."""
-    client = CLIProxyAPIClient(
-        entry.data["base_url"],
-        entry.data["management_key"],
-        async_get_clientsession(hass),
-    )
-    async_add_entities(
-        [
-            CredentialsCountSensor(entry.entry_id, client),
-            ModelsCountSensor(entry.entry_id, client),
-        ],
-        True,
-    )
+INVENTORY = {"credentials_count", "models_count"}
+DESCRIPTIONS = tuple(
+    SensorEntityDescription(
+        key=key, translation_key=key,
+        state_class=SensorStateClass.MEASUREMENT if key in INVENTORY else SensorStateClass.TOTAL_INCREASING,
+        entity_category=EntityCategory.DIAGNOSTIC if key in INVENTORY or key == "malformed" else None,
+        native_unit_of_measurement={"requests":"requests","tokens":"tokens","failed":"requests","malformed":"records"}.get(key),
+        suggested_display_precision=0,
+    ) for key in METRICS
+)
 
 
-class CredentialsCountSensor(SensorEntity):
-    """Count the credential records returned by CLIProxyAPI."""
-
-    _attr_name = "CLIProxyAPI Credentials"
-    _attr_icon = "mdi:account-key"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_value = None
-    _attr_available = False
-
-    def __init__(self, entry_id: str, client: CLIProxyAPIClient) -> None:
-        """Initialize the sensor."""
-        self._attr_unique_id = f"{entry_id}_credentials_count"
-        self._client = client
-
-    async def async_update(self) -> None:
-        """Refresh the credential count without exposing credential details."""
-        try:
-            credentials = await self._client.async_get_credentials()
-        except CLIProxyAPIError as err:
-            self._attr_available = False
-            _LOGGER.warning("Could not update CLIProxyAPI credentials sensor: %s", type(err).__name__)
-            return
-
-        self._attr_native_value = len(credentials)
-        self._attr_available = True
+async def async_setup_entry(hass: HomeAssistant, entry: UsageEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    """Add the selected sensors to one service device."""
+    async_add_entities(UsageSensor(entry, desc) for desc in DESCRIPTIONS if desc.key in entry.runtime_data.metrics)
 
 
-class ModelsCountSensor(SensorEntity):
-    """Count distinct model IDs registered for enabled credentials."""
+class UsageSensor(CoordinatorEntity[UsageCoordinator], SensorEntity):
+    """Expose one aggregate without raw telemetry attributes."""
 
-    _attr_name = "CLIProxyAPI Models"
-    _attr_icon = "mdi:robot-outline"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_value = None
-    _attr_available = False
+    _attr_has_entity_name = True
 
-    def __init__(self, entry_id: str, client: CLIProxyAPIClient) -> None:
-        """Initialize the sensor."""
-        self._attr_unique_id = f"{entry_id}_models_count"
-        self._client = client
+    def __init__(self, entry: UsageEntry, description: SensorEntityDescription) -> None:
+        super().__init__(entry.runtime_data)
+        self.entity_description = description
+        self._attr_unique_id = f"{entry.entry_id}_{description.key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="CLIProxyAPI", entry_type=DeviceEntryType.SERVICE)
 
-    async def async_update(self) -> None:
-        """Refresh the model count."""
-        try:
-            model_ids = await self._client.async_get_model_ids()
-        except CLIProxyAPIError as err:
-            self._attr_available = False
-            _LOGGER.warning("Could not update CLIProxyAPI models sensor: %s", type(err).__name__)
-            return
-
-        self._attr_native_value = len(model_ids)
-        self._attr_available = True
+    @property
+    def native_value(self) -> int | None:
+        """Return the latest published value."""
+        snapshot = self.coordinator.data
+        key = self.entity_description.key
+        if key == "credentials_count":
+            return snapshot.credentials_count
+        if key == "models_count":
+            return snapshot.models_count
+        return snapshot.totals.counters()[key]
