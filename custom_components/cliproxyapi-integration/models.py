@@ -38,5 +38,10 @@ class Totals:
                     tokens += total
                     continue
             malformed += 1
-        return replace(self, requests=self.requests + requests, failed=self.failed + failed,
-                       tokens=self.tokens + tokens, malformed=self.malformed + malformed)
+        return replace(
+            self,
+            requests=self.requests + requests,
+            failed=self.failed + failed,
+            tokens=self.tokens + tokens,
+            malformed=self.malformed + malformed,
+        )

@@ -18,10 +18,15 @@ class UsageOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         options = self.config_entry.options
-        schema = vol.Schema({
-            vol.Required("interval", default=options.get("interval", DEFAULT_INTERVAL)):
-                vol.All(vol.Coerce(int), vol.Range(min=5, max=3600)),
-            vol.Required("metrics", default=options.get("metrics", list(METRICS))):
-                vol.All(cv.multi_select({k: k.replace("_", " ").capitalize() for k in METRICS}), vol.Length(min=1)),
-        })
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    "interval", default=options.get("interval", DEFAULT_INTERVAL)
+                ): vol.All(vol.Coerce(int), vol.Range(min=5, max=3600)),
+                vol.Required("metrics", default=options.get("metrics", list(METRICS))): vol.All(
+                    cv.multi_select({k: k.replace("_", " ").capitalize() for k in METRICS}),
+                    vol.Length(min=1),
+                ),
+            }
+        )
         return self.async_show_form(step_id="init", data_schema=schema)

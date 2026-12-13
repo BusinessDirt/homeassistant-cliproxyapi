@@ -1,8 +1,8 @@
 """Consume bounded batches and publish durable counts."""
 
+import logging
 from dataclasses import dataclass
 from datetime import timedelta
-import logging
 from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry
@@ -33,13 +33,20 @@ class UsageCoordinator(DataUpdateCoordinator[Snapshot]):
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: CLIProxyAPIClient) -> None:
         interval = entry.options.get("interval", DEFAULT_INTERVAL)
-        super().__init__(hass, _LOGGER, name=DOMAIN, config_entry=entry,
-                         update_interval=timedelta(seconds=interval))
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=DOMAIN,
+            config_entry=entry,
+            update_interval=timedelta(seconds=interval),
+        )
         self.interval: int = interval
         self.client = client
         self.entry = entry
         self.metrics = frozenset(entry.options.get("metrics", METRICS))
-        self.checkpoint = Checkpoint(Path(hass.config.path(".storage", f"{DOMAIN}.{entry.entry_id}")))
+        self.checkpoint = Checkpoint(
+            Path(hass.config.path(".storage", f"{DOMAIN}.{entry.entry_id}"))
+        )
         self.totals = Totals()
         self.pending: Totals | None = None
 

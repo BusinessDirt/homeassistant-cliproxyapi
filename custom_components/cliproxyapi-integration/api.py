@@ -76,22 +76,20 @@ class CLIProxyAPIClient:
 
     async def async_get_credential_models(self, credential: str) -> list[dict[str, Any]]:
         """Return the model definitions registered for one credential."""
-        result = await self._request(
-            "GET", "credentials/models", params={"name": credential}
-        )
+        result = await self._request("GET", "credentials/models", params={"name": credential})
         if not isinstance(result, dict) or not isinstance(result.get("models"), list):
             raise CLIProxyAPIResponseError
         models = result["models"]
         if any(
-            not isinstance(model, dict)
-            or not isinstance(model.get("id"), str)
-            or not model["id"]
+            not isinstance(model, dict) or not isinstance(model.get("id"), str) or not model["id"]
             for model in models
         ):
             raise CLIProxyAPIResponseError
         return list(models)
 
-    async def async_get_model_ids(self, credentials: list[dict[str, Any]] | None = None) -> set[str]:
+    async def async_get_model_ids(
+        self, credentials: list[dict[str, Any]] | None = None
+    ) -> set[str]:
         """Collect unique registered model IDs for enabled credentials."""
         if credentials is None:
             credentials = await self.async_get_credentials()

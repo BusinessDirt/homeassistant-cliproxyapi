@@ -2,21 +2,17 @@
 
 from typing import Any
 
-from yarl import URL
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
-
-from .options_flow import UsageOptionsFlow
-from .const import DOMAIN
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
+from yarl import URL
 
 from .api import (
     CLIProxyAPIAuthenticationError,
@@ -25,12 +21,12 @@ from .api import (
     CLIProxyAPIEndpointNotFoundError,
     CLIProxyAPIResponseError,
 )
+from .const import DOMAIN
+from .options_flow import UsageOptionsFlow
 
 SCHEMA = vol.Schema(
     {
-        vol.Required("base_url"): TextSelector(
-            TextSelectorConfig(type=TextSelectorType.URL)
-        ),
+        vol.Required("base_url"): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
         vol.Required("management_key"): TextSelector(
             TextSelectorConfig(type=TextSelectorType.PASSWORD)
         ),
@@ -60,8 +56,15 @@ class CLIProxyAPIIntegrationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN)
 
             try:
                 url = URL(base_url)
-                if (url.scheme not in {"http", "https"} or not url.host or url.user is not None
-                    or url.query_string or url.fragment or not key or url.port is None):
+                if (
+                    url.scheme not in {"http", "https"}
+                    or not url.host
+                    or url.user is not None
+                    or url.query_string
+                    or url.fragment
+                    or not key
+                    or url.port is None
+                ):
                     raise ValueError
                 identity = await client.async_server_id()
             except ValueError:
@@ -83,6 +86,4 @@ class CLIProxyAPIIntegrationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN)
                     data={"base_url": base_url, "management_key": key},
                 )
 
-        return self.async_show_form(
-            step_id="user", data_schema=SCHEMA, errors=errors
-        )
+        return self.async_show_form(step_id="user", data_schema=SCHEMA, errors=errors)

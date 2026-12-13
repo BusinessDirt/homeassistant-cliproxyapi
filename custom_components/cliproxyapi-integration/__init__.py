@@ -17,7 +17,9 @@ PLATFORMS = [Platform.SENSOR]
 
 async def async_setup_entry(hass: HomeAssistant, entry: UsageEntry) -> bool:
     """Restore counters and initialize shared polling."""
-    client = CLIProxyAPIClient(entry.data["base_url"], entry.data["management_key"], async_get_clientsession(hass))
+    client = CLIProxyAPIClient(
+        entry.data["base_url"], entry.data["management_key"], async_get_clientsession(hass)
+    )
     coordinator = UsageCoordinator(hass, entry, client)
     entry.runtime_data = coordinator
     await coordinator.async_config_entry_first_refresh()
