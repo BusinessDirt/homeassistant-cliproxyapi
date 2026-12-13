@@ -201,3 +201,96 @@ async def test_reauth_and_options(hass, client):
         await hass.async_block_till_done()
         assert entry.runtime_data["today"].update_interval.total_seconds() == 300
         assert entry.runtime_data["history"].update_interval.total_seconds() == 900
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_usage_devices(hass, client):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    entry = MockConfigEntry(domain="cpamp", data=DATA, unique_id=DATA["base_url"])
+    entry.add_to_hass(hass)
+    row = {
+        "id": "user@example.com",
+        "auth_index": "1234567890abcdef",
+        "calls": 4,
+        "input_tokens": 31,
+        "output_tokens": 11,
+        "total_tokens": 42,
+        "cost": 0.04,
+        "failure_calls": 1,
+    }
+    client.analytics.return_value = {
+        **SUMMARY,
+        "credential_stats": [row],
+        "api_key_stats": [{**row, "api_key_hash": "client-secret", "total_tokens": 55}],
+    }
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = dr.async_get(hass)
+    parent = registry.async_get_device(identifiers={("cpamp", entry.entry_id)})
+
+    def children():
+        return [
+            d
+            for d in dr.async_entries_for_config_entry(registry, entry.entry_id)
+            if d.via_device_id == parent.id
+        ]
+
+    assert len(children()) == 2
+    assert "Credential 12345678" in {d.name for d in children()}
+    assert client.analytics.await_count == 2
+    coord = entry.runtime_data["today"]
+    assert "client-secret" not in repr(coord.data)
+    assert "user@example.com" not in repr(coord.data)
+    entities = er.async_get(hass)
+
+    def tokens(device):
+        sensors = er.async_entries_for_device(entities, device.id, include_disabled_entities=True)
+        assert len(sensors) == 14
+        assert sum(not s.disabled for s in sensors) == 6
+        return hass.states.get(
+            next(s.entity_id for s in sensors if s.unique_id.endswith("_total_tokens"))
+        ).state
+
+    assert sorted(tokens(d) for d in children()) == ["42", "55"]
+    client.analytics.return_value = {
+        **SUMMARY,
+        "credential_stats": [row, dict(row, id="second", auth_index="aaaaaaaaaaaaaaaa")],
+    }
+    await coord.async_refresh()
+    await hass.async_block_till_done()
+    assert len(children()) == 3
+    assert sorted(tokens(d) for d in children()) == ["0", "42", "42"]
+    client.analytics.return_value = {"summary": {"total_calls": 0}}
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert [tokens(d) for d in children()] == ["0", "0", "0"]
+    assert "Credential 12345678" in {d.name for d in children()}
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_disable_usage_devices(hass, client):
+    entry = MockConfigEntry(
+        domain="cpamp", data=DATA, unique_id=DATA["base_url"], options={"usage_devices": False}
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert all(not call.kwargs["devices"] for call in client.analytics.await_args_list)
+
+
+async def test_device_breakdown_uses_only_daily_query():
+    client = ManagerClient(DATA["base_url"], "admin", MagicMock())
+    with patch.object(client, "request", new_callable=AsyncMock) as request:
+        await client.analytics(False, "Europe/Berlin", devices=True)
+        assert request.call_args.kwargs["query"]["include"] == {
+            "summary": True,
+            "credential_stats": True,
+            "api_key_stats": True,
+        }
+        await client.analytics(True, "Europe/Berlin", devices=True)
+        assert request.call_args.kwargs["query"]["include"] == {
+            "summary": True,
+            "summary_profile": "compact",
+        }

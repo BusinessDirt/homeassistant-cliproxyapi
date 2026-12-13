@@ -27,6 +27,10 @@ class ManagerOptions(config_entries.OptionsFlow):
                         "interval",
                         default=self.config_entry.options.get("interval", DEFAULT_INTERVAL),
                     ): vol.All(vol.Coerce(int), vol.Range(min=60, max=86400)),
+                    vol.Required(
+                        "usage_devices",
+                        default=self.config_entry.options.get("usage_devices", True),
+                    ): bool,
                     vol.Optional(
                         "client_key", default=self.config_entry.options.get("client_key", "")
                     ): PASSWORD,

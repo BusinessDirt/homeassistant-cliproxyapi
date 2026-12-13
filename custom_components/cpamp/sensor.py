@@ -3,19 +3,65 @@
 from datetime import datetime
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ManagerEntry
+from .const import DOMAIN, NAME
 from .entity import ReportEntity
-from .reports import METRICS, Metric
+from .reports import METRICS, Metric, Value
+from .usage_devices import DEVICE_METRICS, KINDS
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ManagerEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     """Register usage, performance and diagnostic sensors."""
+    registry = dr.async_get(hass)
+    registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=NAME,
+        entry_type=dr.DeviceEntryType.SERVICE,
+    )
     async_add_entities(ManagerSensor(entry, m) for m in METRICS if m.kind != "binary")
+
+    coordinator = entry.runtime_data["today"]
+    if not coordinator.devices:
+        return
+    known: set[str] = set()
+    prefix = entry.entry_id + ":"
+    restored = {
+        identifier.removeprefix(prefix): device.name
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+        for domain, identifier in device.identifiers
+        if domain == DOMAIN
+        and identifier.startswith(prefix)
+        and identifier.removeprefix(prefix).partition("-")[0] in KINDS
+    }
+
+    @callback
+    def discover() -> None:
+        devices = {
+            key.removeprefix("device:"): str(value)
+            for key, value in (coordinator.data or {}).items()
+            if key.startswith("device:")
+        }
+        names = restored | devices
+        new = names.keys() - known
+        if new:
+            known.update(new)
+            async_add_entities(
+                UsageDeviceSensor(entry, device, field, metric, names[device])
+                for device in sorted(new)
+                for field, metric in DEVICE_METRICS.items()
+            )
+
+    entry.async_on_unload(coordinator.async_add_listener(discover))
+    discover()
+    coordinator.start()
 
 
 class ManagerSensor(ReportEntity, SensorEntity):
@@ -55,3 +101,43 @@ class ManagerSensor(ReportEntity, SensorEntity):
     def native_value(self) -> int | float | str | datetime | None:
         """Current reported value."""
         return self.value
+
+
+class UsageDeviceSensor(ManagerSensor):
+    """Daily metric for a credential or client API key attached to the manager."""
+
+    def __init__(
+        self, entry: ManagerEntry, device: str, field: str, metric: Metric, name: str | None
+    ) -> None:
+        super().__init__(entry, metric)
+        self.device = device
+        self.field = field
+        self._attr_unique_id = f"{entry.entry_id}_{device}_{field}"
+        self._attr_entity_registry_enabled_default = field in {
+            "calls",
+            "failure_calls",
+            "input_tokens",
+            "output_tokens",
+            "total_tokens",
+            "cost",
+        }
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{entry.entry_id}:{device}")},
+            name=name or device,
+            via_device=(DOMAIN, entry.entry_id),
+        )
+
+    @property
+    def native_value(self) -> Value:
+        """Reset idle daily counters while leaving undefined averages unknown."""
+        snapshot = self.coordinator.data or {}
+        if f"device:{self.device}" in snapshot:
+            return snapshot.get(f"{self.device}:{self.field}")
+        kind = self.device.split("-", 1)[0]
+        if snapshot.get(f"complete:{kind}") and self.field not in {
+            "average_latency_ms",
+            "success_rate",
+            "last_seen_ms",
+        }:
+            return 0
+        return None

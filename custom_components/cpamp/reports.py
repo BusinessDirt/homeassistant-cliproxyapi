@@ -217,7 +217,8 @@ def _lookup(data: object, path: str) -> Any:
     return value
 
 
-def _value(metric: Metric, raw: Any) -> Value:
+def scalar_value(metric: Metric, raw: Any) -> Value:
+    """Convert a report field to its Home Assistant representation."""
     if metric.kind == "length":
         return len(raw) if isinstance(raw, (list, dict)) else None
     if metric.kind == "text":
@@ -263,7 +264,7 @@ def project(group: str, data: dict[str, Any]) -> dict[str, Value]:
     for metric in METRICS:
         if metric.group != group:
             continue
-        value = _value(metric, _lookup(data, metric.field))
+        value = scalar_value(metric, _lookup(data, metric.field))
         if (
             "core_metrics_require_raw_events" in limitations
             or (coverage.get("pricing_unavailable") and "cost" in metric.field)

@@ -12,6 +12,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .api import AccessDenied, ManagerClient, ManagerError
 from .const import DEFAULT_INTERVAL, DOMAIN
 from .reports import REPORTS, Value, project
+from .usage_devices import project_devices
 
 
 class ReportCoordinator(DataUpdateCoordinator[dict[str, Value]]):
@@ -29,6 +30,7 @@ class ReportCoordinator(DataUpdateCoordinator[dict[str, Value]]):
         self.client = client
         self.slots = slots
         self.started = False
+        self.devices = group == "today" and entry.options.get("usage_devices", True)
         self.period = timedelta(
             seconds=max(REPORTS[group].minimum, entry.options.get("interval", DEFAULT_INTERVAL))
         )
@@ -53,7 +55,7 @@ class ReportCoordinator(DataUpdateCoordinator[dict[str, Value]]):
             async with self.slots:
                 if self.group in {"history", "today"}:
                     raw = await self.client.analytics(
-                        self.group == "history", self.hass.config.time_zone
+                        self.group == "history", self.hass.config.time_zone, devices=self.devices
                     )
                 elif self.group == "status":
                     raw = await self.client.status()
@@ -62,6 +64,8 @@ class ReportCoordinator(DataUpdateCoordinator[dict[str, Value]]):
                         report.path, params={"limit": "1"} if report.latest else None
                     )
             result = project(self.group, raw)
+            if self.devices:
+                result.update(project_devices(raw))
         except AccessDenied as err:
             if self.group in {"catalog", "credentials", "provider_keys"}:
                 raise UpdateFailed("Inventory access denied") from err

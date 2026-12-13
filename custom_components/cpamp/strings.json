@@ -31,7 +31,8 @@
       "init": {
         "data": {
           "interval": "Minimum polling interval (seconds)",
-          "client_key": "Optional CPA client key for the Advertised models sensor"
+          "client_key": "Optional CPA client key for the Advertised models sensor",
+          "usage_devices": "Create daily usage devices for credentials and client API keys"
         }
       }
     }
@@ -328,6 +329,12 @@
       },
       "provider_keys_count": {
         "name": "Configured provider keys"
+      },
+      "today_last_seen_ms": {
+        "name": "Last activity today"
+      },
+      "today_models": {
+        "name": "Models used today"
       }
     },
     "binary_sensor": {

@@ -89,7 +89,9 @@ class ManagerClient:
             raise InvalidReport("Expected CPA Manager Plus")
         return data
 
-    async def analytics(self, historical: bool, zone: str) -> dict[str, Any]:
+    async def analytics(
+        self, historical: bool, zone: str, *, devices: bool = False
+    ) -> dict[str, Any]:
         """Ask SQLite for scalar summaries without requesting rows or timelines."""
         now = datetime.now(ZoneInfo(zone))
         end = int(now.timestamp() * 1000)
@@ -101,6 +103,8 @@ class ManagerClient:
         include: dict[str, Any] = {"summary": True}
         if historical:
             include["summary_profile"] = "compact"
+        elif devices:
+            include.update(credential_stats=True, api_key_stats=True)
         return await self.request(
             MGMT + "/monitoring/analytics",
             query={
