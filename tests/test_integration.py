@@ -135,3 +135,32 @@ async def test_options_change_visible_sensors(hass, client, tmp_path):
         await hass.async_block_till_done()
         assert entry.runtime_data.metrics == {"tokens"}
         assert entry.runtime_data.interval == 30
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_reauth_retains_entry_and_checks_identity(hass, client):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id=IDENTITY)
+    entry.add_to_hass(hass)
+    with (
+        patch.object(
+            import_module(PACKAGE + ".config_flow"), "CLIProxyAPIClient", return_value=client
+        ),
+        patch.object(import_module(PACKAGE), "async_setup_entry", return_value=True),
+    ):
+        flow = await entry.start_reauth_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {**DATA, "management_key": "new-key"}
+        )
+        assert result["reason"] == "reauth_successful"
+        assert entry.data["management_key"] == "new-key"
+        client.async_pop_usage.assert_not_awaited()
+
+
+async def test_damaged_checkpoint_blocks_queue(hass, client, tmp_path):
+    entry = MockConfigEntry(domain=DOMAIN, data=DATA, unique_id=IDENTITY)
+    coord = co.UsageCoordinator(hass, entry, client)
+    coord.checkpoint.path = tmp_path / "checkpoint"
+    coord.checkpoint.path.write_text("invalid json")
+    with pytest.raises(UpdateFailed):
+        await coord._async_setup()
+    client.async_pop_usage.assert_not_awaited()

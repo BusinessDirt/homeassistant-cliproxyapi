@@ -18,3 +18,11 @@ The v8 config tree includes observability.usage. Enable usage-statistics-enabled
 Run one consumer per proxy. The in-memory queue expires records and pops events before sending its response. A process crash between pop and disk commit, an ambiguous network failure, competing readers or an outage longer than retention can cause undercounts. Exactly-once delivery would require upstream acknowledgement or replay.
 
 Restore entry-specific totals before the first pop. Process bounded batches per refresh, save each absolute checkpoint atomically before fetching more or publishing states, and retain an unsaved checkpoint in memory for retry. Retry failed saves before touching the queue. Track malformed records separately while counting valid siblings. Never deduplicate by request ID because several usage events can share one. Options select visible metrics independently of accumulation. Storage contains only numeric counters.
+
+## Runtime behavior
+
+A config entry owns one coordinator and service device. Legacy entries acquire the proxy UUID on their next setup. The entry ID remains the prefix of entity unique IDs and the checkpoint filename. Reauthentication verifies the deployment UUID before replacing credentials. Setup and reauthentication use the shared Home Assistant HTTP session. Polling uses a Home Assistant-managed session with additional middleware to suppress aiohttp's automatic retry after a dropped connection. Requests disable redirects.
+
+The checkpoint under `.storage/cliproxyapi-integration.<entry_id>` records a schema version and four counters. The coordinator serializes writes, flushes a temporary file and atomically replaces the previous checkpoint. A missing file starts a new counter set. Invalid or unreadable storage stops polling. An outstanding absolute checkpoint survives setup retries in process memory. Removing the config entry deletes its checkpoint.
+
+The coordinator processes at most ten batches of 100 per refresh. Transport and storage failures mark sensors unavailable and double the poll interval up to 60 seconds (or the configured interval if longer). A successful refresh restores the configured interval. Authorization failures start Home Assistant reauthentication. Inventory queries run after usage checkpointing. Enabling only usage sensors skips inventory queries.
