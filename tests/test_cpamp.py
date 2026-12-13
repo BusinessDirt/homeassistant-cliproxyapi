@@ -247,14 +247,14 @@ async def test_usage_devices(hass, client):
     assert len(children()) == 2
     assert {d.model for d in children()} == {"Credential file", "Client API key"}
     key_device = next(d for d in children() if d.model == "Client API key")
-    assert key_device.name == "API key · Laptop"
+    assert key_device.name == "Client API key · Laptop"
     registry.async_update_device(key_device.id, name_by_user="My laptop")
     aliases["items"][0]["alias"] = "Office"
     await entry.runtime_data["aliases"].async_refresh()
     updated = registry.async_get(key_device.id)
-    assert updated.name == "API key · Office"
+    assert updated.name == "Client API key · Office"
     assert updated.name_by_user == "My laptop"
-    assert "Credential · Codex · Personal" in {d.name for d in children()}
+    assert "Provider credential · Codex · Personal" in {d.name for d in children()}
     assert client.analytics.await_count == 2
     coord = entry.runtime_data["today"]
     assert "client-secret" not in repr(coord.data)
@@ -283,7 +283,7 @@ async def test_usage_devices(hass, client):
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert [tokens(d) for d in children()] == ["0", "0", "0"]
-    assert "Credential · Codex · Personal" in {d.name for d in children()}
+    assert "Provider credential · Codex · Personal" in {d.name for d in children()}
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
@@ -323,10 +323,34 @@ def test_credential_sources_and_private_fallbacks():
     ]
     data = project_devices({"credential_stats": rows})
     assert {v for k, v in data.items() if k.startswith("device:")} == {
-        "Credential · work",
-        "Credential · u…@example.com",
+        "Provider credential · work",
+        "Provider credential · u…@example.com",
         "Usage source",
     }
     assert sum("shared auth index" in str(v) for v in data.values()) == 2
     assert "secret" not in repr(data)
     assert "1234567890abcdef" not in repr(data)
+
+
+def test_one_client_using_two_providers():
+    from custom_components.cpamp.usage_devices import project_devices
+
+    data = project_devices(
+        {
+            "credential_stats": [
+                {"id": "ai-studio", "auth_provider_snapshot": "Gemini", "calls": 3},
+                {"id": "codex.json", "auth_provider_snapshot": "Codex", "calls": 2},
+            ],
+            "api_key_stats": [{"api_key_hash": "client-hash", "calls": 5}],
+        }
+    )
+    calls = {
+        name: data[key.removeprefix("device:") + ":calls"]
+        for key, name in data.items()
+        if key.startswith("device:")
+    }
+    assert calls == {
+        "Client API key": 5,
+        "Provider credential · Gemini": 3,
+        "Provider credential · Codex": 2,
+    }

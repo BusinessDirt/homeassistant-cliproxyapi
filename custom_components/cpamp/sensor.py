@@ -48,6 +48,10 @@ async def async_setup_entry(
     for key, registered in restored.items():
         name = registered.name or ""
         if name and not re.fullmatch(r"(Credential|API key) [0-9a-f]{8}", name):
+            if name.startswith("API key"):
+                name = "Client " + name
+            elif name.startswith("Credential · "):
+                name = "Provider credential · " + name.removeprefix("Credential · ")
             names[key] = name
         sources[key] = registered.model or (
             "Client API key" if key.startswith("key-") else "Credential history"
@@ -77,9 +81,9 @@ async def async_setup_entry(
                 candidate = alias_data.get(ref)
                 if not candidate and not alias_data.get("aliases_complete"):
                     candidate = previous
-                base = str(candidate or "API key")
+                base = str(candidate or "Client API key")
             else:
-                base = str(snapshot.get(f"device:{key}") or previous or "Credential")
+                base = str(snapshot.get(f"device:{key}") or previous or "Provider credential")
             if previous:
                 used.discard(previous)
             name = base

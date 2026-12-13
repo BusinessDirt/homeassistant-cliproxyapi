@@ -18,7 +18,9 @@ Open the CPA Manager Plus integration's device list. Each credential and client 
 
 Each device enables six sensors by default — requests, failures, input tokens, output tokens, total tokens and estimated cost. Enable successful requests, success rate, cached tokens, cache reads, cache creation, average latency, last activity and model count from the device page.
 
-Credential names use the provider and CPAMP label, with a masked account or credential filename as a fallback. Client keys use CPAMP’s API key aliases. Unnamed keys appear as **API key**, **API key (2)** and so on. The integration checks aliases every 30 minutes while key devices are present. You can give a device a custom name in Home Assistant, which takes precedence over automatic updates.
+Credential names use the provider and CPAMP label, with a masked account or credential filename as a fallback. Client keys use CPAMP’s API key aliases. Unnamed keys appear as **Client API key**, **Client API key (2)** and so on. The integration checks aliases every 30 minutes while key devices are present. You can give a device a custom name in Home Assistant, which takes precedence over automatic updates.
+
+**Client and provider devices** show two sides of each request. A client API key authenticates an application to the proxy. The proxy uses a provider credential to reach a service such as Gemini or Codex. One client using both a Gemini AI Studio key and a Codex OAuth account can therefore produce three devices. Use the manager totals for overall usage.
 
 **Why are there more devices than configured credentials?** These devices represent usage groups. CPAMP groups events by credential filename, then falls back to the auth index or usage source when metadata is missing. Check the device’s **Model** field for the grouping source. A *shared auth index* marker means multiple groups in the current report reference the same index. Earlier devices stay registered across days, so check **Requests today** for activity. Credential and client key reports describe the same traffic from two perspectives. Adding their totals together would double count requests.
 

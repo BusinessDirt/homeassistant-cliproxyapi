@@ -64,7 +64,7 @@ def project_aliases(data: dict[str, Any]) -> dict[str, Value]:
         key_hash = item.get("apiKeyHash")
         alias = _label(item.get("alias"))
         if isinstance(key_hash, str) and key_hash.strip() and alias and alias != key_hash:
-            names[_device_id("key", key_hash.lower())] = f"API key · {alias}"
+            names[_device_id("key", key_hash.lower())] = f"Client API key · {alias}"
     return names
 
 
@@ -82,7 +82,7 @@ def _credential_name(row: dict[str, Any]) -> tuple[str, str]:
     provider = _label(row.get("auth_provider_snapshot"))
     if provider and provider.casefold() != label.casefold():
         label = f"{provider} · {label}" if label else provider
-    return (f"Credential · {label}" if label else source, source)
+    return (f"Provider credential · {label}" if label else source, source)
 
 
 def project_devices(data: dict[str, Any]) -> dict[str, Value]:
@@ -114,7 +114,7 @@ def project_devices(data: dict[str, Any]) -> dict[str, Value]:
                 if isinstance(index, str) and index.strip() not in {"", "-"}:
                     indices.setdefault(index.strip(), []).append(device)
             else:
-                name, source = "API key", "Client API key"
+                name, source = "Client API key", "Client API key"
                 values[f"alias_ref:{device}"] = _device_id("key", identity.lower())
             values[f"device:{device}"] = name
             values[f"source:{device}"] = source
