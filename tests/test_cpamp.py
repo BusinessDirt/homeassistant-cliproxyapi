@@ -213,6 +213,9 @@ async def test_usage_devices(hass, client):
     row = {
         "id": "user@example.com",
         "auth_index": "1234567890abcdef",
+        "auth_label_snapshot": "Personal",
+        "auth_provider_snapshot": "Codex",
+        "auth_file_snapshot": "personal.json",
         "calls": 4,
         "input_tokens": 31,
         "output_tokens": 11,
@@ -220,6 +223,10 @@ async def test_usage_devices(hass, client):
         "cost": 0.04,
         "failure_calls": 1,
     }
+    aliases = {"items": [{"apiKeyHash": "CLIENT-SECRET", "alias": "Laptop"}]}
+    client.request.side_effect = lambda path, **kwargs: (
+        aliases if path.endswith("api-key-aliases") else {"models": []}
+    )
     client.analytics.return_value = {
         **SUMMARY,
         "credential_stats": [row],
@@ -238,7 +245,16 @@ async def test_usage_devices(hass, client):
         ]
 
     assert len(children()) == 2
-    assert "Credential 12345678" in {d.name for d in children()}
+    assert {d.model for d in children()} == {"Credential file", "Client API key"}
+    key_device = next(d for d in children() if d.model == "Client API key")
+    assert key_device.name == "API key · Laptop"
+    registry.async_update_device(key_device.id, name_by_user="My laptop")
+    aliases["items"][0]["alias"] = "Office"
+    await entry.runtime_data["aliases"].async_refresh()
+    updated = registry.async_get(key_device.id)
+    assert updated.name == "API key · Office"
+    assert updated.name_by_user == "My laptop"
+    assert "Credential · Codex · Personal" in {d.name for d in children()}
     assert client.analytics.await_count == 2
     coord = entry.runtime_data["today"]
     assert "client-secret" not in repr(coord.data)
@@ -261,12 +277,13 @@ async def test_usage_devices(hass, client):
     await coord.async_refresh()
     await hass.async_block_till_done()
     assert len(children()) == 3
+    assert len({d.name for d in children()}) == 3
     assert sorted(tokens(d) for d in children()) == ["0", "42", "42"]
     client.analytics.return_value = {"summary": {"total_calls": 0}}
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert [tokens(d) for d in children()] == ["0", "0", "0"]
-    assert "Credential 12345678" in {d.name for d in children()}
+    assert "Credential · Codex · Personal" in {d.name for d in children()}
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
@@ -294,3 +311,22 @@ async def test_device_breakdown_uses_only_daily_query():
             "summary": True,
             "summary_profile": "compact",
         }
+
+
+def test_credential_sources_and_private_fallbacks():
+    from custom_components.cpamp.usage_devices import project_devices
+
+    rows = [
+        {"id": "a", "auth_file_snapshot": "/private/work.json", "auth_index": "1234567890abcdef"},
+        {"id": "b", "auth_index": "1234567890abcdef", "account_snapshot": "user@example.com"},
+        {"id": "c", "source": "secret", "auth_label_snapshot": "sk-secret"},
+    ]
+    data = project_devices({"credential_stats": rows})
+    assert {v for k, v in data.items() if k.startswith("device:")} == {
+        "Credential · work",
+        "Credential · u…@example.com",
+        "Usage source",
+    }
+    assert sum("shared auth index" in str(v) for v in data.values()) == 2
+    assert "secret" not in repr(data)
+    assert "1234567890abcdef" not in repr(data)

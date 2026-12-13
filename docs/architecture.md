@@ -9,7 +9,7 @@ The supplied Postman collection lists endpoint families without response example
 | GET /status | Authentication, collector and database metrics. Reuse the setup response for status sensors. |
 | POST /v0/management/monitoring/analytics | Read today and all-time summaries. Send `from_ms`, `to_ms`, `now_ms`, `time_zone` and `include.summary=true`. The historical query starts at epoch millisecond 1 and uses `summary_profile=compact`. Today starts at local midnight. |
 | GET /v0/management/model-prices/usage-summary | Count observed models, sampled events and the truncation flag. |
-| GET /v0/management/model-prices and /v0/management/api-key-aliases | Count prices and aliases. |
+| GET /v0/management/model-prices and /v0/management/api-key-aliases | Count prices and aliases. The alias coordinator also resolves client device names from apiKeyHash and alias. |
 | GET /usage-service/quota-cooldowns and /v0/management/account-action-candidates?limit=1 | Count cooldowns and server-reported pending actions. |
 | GET /v0/management/codex-inspection/runs?limit=1 | Latest inspection counters. |
 | GET /v0/management/usage/maintenance and /v0/management/usage/archives?limit=1 | Readiness, storage, archive run count and latest run statistics. |
@@ -22,6 +22,6 @@ The CPAMP domain requires a new entry because Manager Server has a different URL
 
 ## Child devices
 
-The local-day query includes `credential_stats` and `api_key_stats` when usage devices are enabled. All children subscribe to the same coordinator. The compact history query keeps its original size. The integration hashes the CPAMP credential row ID or client key hash and scopes each device identifier to the config entry and identity type. Rows without an attributable identity are skipped. The projection retains a short device label and scalar fields only.
+The local-day query includes `credential_stats` and `api_key_stats` when usage devices are enabled. All children subscribe to the same coordinator. The compact history query keeps its original size. The integration hashes the CPAMP credential row ID or client key hash and scopes each device identifier to the config entry and identity type. Rows without an attributable identity are skipped. The projection retains a display label, grouping source and scalar fields. Display names can change without altering device or sensor identifiers. A shared auth index across credential rows is flagged in the device model. The rows keep independent counters and history.
 
 Home Assistant links children through `via_device`. On reload the device registry restores previously discovered identities. A complete daily response without a known identity resets its counters. Explicit archive coverage limitations leave the affected breakdown unknown.

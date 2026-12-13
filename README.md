@@ -18,7 +18,9 @@ Open the CPA Manager Plus integration's device list. Each credential and client 
 
 Each device enables six sensors by default — requests, failures, input tokens, output tokens, total tokens and estimated cost. Enable successful requests, success rate, cached tokens, cache reads, cache creation, average latency, last activity and model count from the device page.
 
-Names use the first eight hexadecimal characters of the CPAMP credential index or client key hash when available. Otherwise the integration derives a short fingerprint. You can rename devices in Home Assistant. Credential and client key reports describe the same traffic from two perspectives. Adding their totals together would double count requests.
+Credential names use the provider and CPAMP label, with a masked account or credential filename as a fallback. Client keys use CPAMP’s API key aliases. Unnamed keys appear as **API key**, **API key (2)** and so on. The integration checks aliases every 30 minutes while key devices are present. You can give a device a custom name in Home Assistant, which takes precedence over automatic updates.
+
+**Why are there more devices than configured credentials?** These devices represent usage groups. CPAMP groups events by credential filename, then falls back to the auth index or usage source when metadata is missing. Check the device’s **Model** field for the grouping source. A *shared auth index* marker means multiple groups in the current report reference the same index. Earlier devices stay registered across days, so check **Requests today** for activity. Credential and client key reports describe the same traffic from two perspectives. Adding their totals together would double count requests.
 
 Turn off **Create daily usage devices** in integration options to omit these breakdowns. Large deployments can use this setting to reduce the number of entities and the size of the analytics response.
 

@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .api import AccessDenied, ManagerClient, ManagerError
 from .const import DEFAULT_INTERVAL, DOMAIN
 from .reports import REPORTS, Value, project
-from .usage_devices import project_devices
+from .usage_devices import project_aliases, project_devices
 
 
 class ReportCoordinator(DataUpdateCoordinator[dict[str, Value]]):
@@ -64,6 +64,8 @@ class ReportCoordinator(DataUpdateCoordinator[dict[str, Value]]):
                         report.path, params={"limit": "1"} if report.latest else None
                     )
             result = project(self.group, raw)
+            if self.group == "aliases":
+                result.update(project_aliases(raw))
             if self.devices:
                 result.update(project_devices(raw))
         except AccessDenied as err:

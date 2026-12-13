@@ -1,5 +1,6 @@
 """Manager Server metrics."""
 
+import re
 from datetime import datetime
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -31,30 +32,72 @@ async def async_setup_entry(
     coordinator = entry.runtime_data["today"]
     if not coordinator.devices:
         return
+    aliases = entry.runtime_data["aliases"]
     known: set[str] = set()
     prefix = entry.entry_id + ":"
     restored = {
-        identifier.removeprefix(prefix): device.name
+        identifier.removeprefix(prefix): device
         for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
         for domain, identifier in device.identifiers
         if domain == DOMAIN
         and identifier.startswith(prefix)
         and identifier.removeprefix(prefix).partition("-")[0] in KINDS
     }
+    names: dict[str, str] = {}
+    sources: dict[str, str] = {}
+    for key, registered in restored.items():
+        name = registered.name or ""
+        if name and not re.fullmatch(r"(Credential|API key) [0-9a-f]{8}", name):
+            names[key] = name
+        sources[key] = registered.model or (
+            "Client API key" if key.startswith("key-") else "Credential history"
+        )
+
+    listening = False
 
     @callback
     def discover() -> None:
-        devices = {
-            key.removeprefix("device:"): str(value)
-            for key, value in (coordinator.data or {}).items()
-            if key.startswith("device:")
-        }
-        names = restored | devices
-        new = names.keys() - known
+        nonlocal listening
+        snapshot = coordinator.data or {}
+        active = {key.removeprefix("device:") for key in snapshot if key.startswith("device:")}
+        devices = active | restored.keys() | known
+        if not listening and any(key.startswith("key-") for key in devices):
+            listening = True
+            entry.async_on_unload(aliases.async_add_listener(discover))
+            aliases.start()
+        alias_data = aliases.data or {}
+        used = set(names.values())
+        for key in sorted(devices):
+            registered = registry.async_get_device(identifiers={(DOMAIN, prefix + key)})
+            source = str(snapshot.get(f"source:{key}") or sources.get(key) or "Credential history")
+            sources[key] = source
+            previous = names.get(key)
+            if key.startswith("key-"):
+                ref = str(snapshot.get(f"alias_ref:{key}") or key)
+                candidate = alias_data.get(ref)
+                if not candidate and not alias_data.get("aliases_complete"):
+                    candidate = previous
+                base = str(candidate or "API key")
+            else:
+                base = str(snapshot.get(f"device:{key}") or previous or "Credential")
+            if previous:
+                used.discard(previous)
+            name = base
+            if previous and re.fullmatch(re.escape(base) + r" \(\d+\)", previous):
+                name = previous
+            number = 2
+            while name in used:
+                name = f"{base} ({number})"
+                number += 1
+            used.add(name)
+            names[key] = name
+            if registered and (registered.name != name or registered.model != source):
+                registry.async_update_device(registered.id, name=name, model=source)
+        new = devices - known
         if new:
             known.update(new)
             async_add_entities(
-                UsageDeviceSensor(entry, device, field, metric, names[device])
+                UsageDeviceSensor(entry, device, field, metric, names[device], sources[device])
                 for device in sorted(new)
                 for field, metric in DEVICE_METRICS.items()
             )
@@ -107,7 +150,7 @@ class UsageDeviceSensor(ManagerSensor):
     """Daily metric for a credential or client API key attached to the manager."""
 
     def __init__(
-        self, entry: ManagerEntry, device: str, field: str, metric: Metric, name: str | None
+        self, entry: ManagerEntry, device: str, field: str, metric: Metric, name: str, source: str
     ) -> None:
         super().__init__(entry, metric)
         self.device = device
@@ -123,7 +166,8 @@ class UsageDeviceSensor(ManagerSensor):
         }
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}:{device}")},
-            name=name or device,
+            name=name,
+            model=source,
             via_device=(DOMAIN, entry.entry_id),
         )
 
