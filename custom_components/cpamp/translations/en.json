@@ -1,0 +1,354 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to CPA Manager Plus",
+        "data": {
+          "base_url": "Manager Server URL",
+          "admin_key": "CPAMP admin key"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Renew CPA Manager Plus credentials",
+        "data": {
+          "admin_key": "CPAMP admin key"
+        }
+      }
+    },
+    "error": {
+      "invalid_input": "Enter an HTTP or HTTPS base URL and a nonempty admin key.",
+      "invalid_auth": "Manager Server rejected the admin key.",
+      "invalid_response": "Expected a CPA Manager Plus status report.",
+      "cannot_connect": "Could not reach Manager Server."
+    },
+    "abort": {
+      "already_configured": "This Manager Server URL is already configured.",
+      "reauth_successful": "Manager Server credentials updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "interval": "Minimum polling interval (seconds)",
+          "client_key": "Optional CPA client key for the Advertised models sensor"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "today_summary_total_calls": {
+        "name": "Requests today"
+      },
+      "today_summary_success_calls": {
+        "name": "Successful requests today"
+      },
+      "today_summary_failure_calls": {
+        "name": "Failed requests today"
+      },
+      "today_summary_zero_token_calls": {
+        "name": "Zero-token requests today"
+      },
+      "today_summary_input_tokens": {
+        "name": "Input tokens today"
+      },
+      "today_summary_output_tokens": {
+        "name": "Output tokens today"
+      },
+      "today_summary_total_tokens": {
+        "name": "Total tokens today"
+      },
+      "today_summary_cached_tokens": {
+        "name": "Cached tokens today"
+      },
+      "today_summary_cache_read_tokens": {
+        "name": "Cache read tokens today"
+      },
+      "today_summary_cache_creation_tokens": {
+        "name": "Cache creation tokens today"
+      },
+      "today_summary_reasoning_tokens": {
+        "name": "Reasoning tokens today"
+      },
+      "today_summary_success_rate": {
+        "name": "Success rate today"
+      },
+      "today_summary_cache_hit_rate": {
+        "name": "Cache hit rate today"
+      },
+      "today_summary_total_cost": {
+        "name": "Estimated cost today"
+      },
+      "today_summary_average_cost_per_call": {
+        "name": "Average cost per request today"
+      },
+      "today_summary_average_latency_ms": {
+        "name": "Average latency today"
+      },
+      "history_summary_total_calls": {
+        "name": "Requests all time"
+      },
+      "history_summary_success_calls": {
+        "name": "Successful requests all time"
+      },
+      "history_summary_failure_calls": {
+        "name": "Failed requests all time"
+      },
+      "history_summary_zero_token_calls": {
+        "name": "Zero-token requests all time"
+      },
+      "history_summary_input_tokens": {
+        "name": "Input tokens all time"
+      },
+      "history_summary_output_tokens": {
+        "name": "Output tokens all time"
+      },
+      "history_summary_total_tokens": {
+        "name": "Total tokens all time"
+      },
+      "history_summary_cached_tokens": {
+        "name": "Cached tokens all time"
+      },
+      "history_summary_cache_read_tokens": {
+        "name": "Cache read tokens all time"
+      },
+      "history_summary_cache_creation_tokens": {
+        "name": "Cache creation tokens all time"
+      },
+      "history_summary_reasoning_tokens": {
+        "name": "Reasoning tokens all time"
+      },
+      "history_summary_success_rate": {
+        "name": "Success rate all time"
+      },
+      "history_summary_cache_hit_rate": {
+        "name": "Cache hit rate all time"
+      },
+      "history_summary_total_cost": {
+        "name": "Estimated cost all time"
+      },
+      "history_summary_average_cost_per_call": {
+        "name": "Average cost per request all time"
+      },
+      "history_summary_average_latency_ms": {
+        "name": "Average latency all time"
+      },
+      "today_summary_p95_latency_ms": {
+        "name": "P95 latency today"
+      },
+      "today_summary_p95_ttft_ms": {
+        "name": "P95 time to first token today"
+      },
+      "today_summary_rpm_30m": {
+        "name": "Requests per minute (30 min)"
+      },
+      "today_summary_tpm_30m": {
+        "name": "Tokens per minute (30 min)"
+      },
+      "today_summary_approx_tasks": {
+        "name": "Estimated tasks today"
+      },
+      "today_summary_approx_task_failures": {
+        "name": "Estimated task failures today"
+      },
+      "today_summary_approx_task_success_rate": {
+        "name": "Estimated task success rate today"
+      },
+      "today_summary_zero_token_models": {
+        "name": "Zero-token models today"
+      },
+      "status_events": {
+        "name": "Stored events"
+      },
+      "status_deadletters": {
+        "name": "Dead letters"
+      },
+      "status_collector_totalinserted": {
+        "name": "Collector insertions"
+      },
+      "status_collector_totalskipped": {
+        "name": "Collector skips"
+      },
+      "status_datamigration_processedrows": {
+        "name": "Migration rows processed"
+      },
+      "status_datamigration_changedrows": {
+        "name": "Migration rows changed"
+      },
+      "status_datamigration_appliedrows": {
+        "name": "Migration rows applied"
+      },
+      "status_databasemaintenance_deferredindexes": {
+        "name": "Deferred indexes"
+      },
+      "status_databasemaintenance_offlinejobs": {
+        "name": "Offline maintenance jobs"
+      },
+      "status_database_checkpoint_logframes": {
+        "name": "WAL log frames"
+      },
+      "status_database_checkpoint_checkpointedframes": {
+        "name": "Checkpointed frames"
+      },
+      "status_collector_collector": {
+        "name": "Collector state"
+      },
+      "status_collector_mode": {
+        "name": "Collection mode"
+      },
+      "status_collector_transport": {
+        "name": "Collector transport"
+      },
+      "status_datamigration_status": {
+        "name": "Migration state"
+      },
+      "status_database_databasebytes": {
+        "name": "Database size"
+      },
+      "status_database_walbytes": {
+        "name": "WAL size"
+      },
+      "status_database_shmbytes": {
+        "name": "Shared memory size"
+      },
+      "status_database_totalbytes": {
+        "name": "Total database disk usage"
+      },
+      "status_collector_lastconsumedat": {
+        "name": "Last event consumed"
+      },
+      "status_collector_lastinsertedat": {
+        "name": "Last event inserted"
+      },
+      "status_database_checkpoint_executedatms": {
+        "name": "Last WAL checkpoint"
+      },
+      "status_database_checkpoint_durationms": {
+        "name": "WAL checkpoint duration"
+      },
+      "maintenance_raw_archived_event_count": {
+        "name": "Archived raw events"
+      },
+      "maintenance_raw_deleted_event_count": {
+        "name": "Deleted raw events"
+      },
+      "maintenance_storage_freelist_count": {
+        "name": "Reclaimable database pages"
+      },
+      "maintenance_storage_reclaimable_bytes": {
+        "name": "Reclaimable database space"
+      },
+      "maintenance_raw_min_timestamp_ms": {
+        "name": "Oldest retained event"
+      },
+      "maintenance_raw_max_timestamp_ms": {
+        "name": "Newest retained event"
+      },
+      "archives_total": {
+        "name": "Archive runs"
+      },
+      "archives_runs_0_status": {
+        "name": "Latest archive state"
+      },
+      "archives_runs_0_event_count": {
+        "name": "Latest archive target events"
+      },
+      "archives_runs_0_archived_event_count": {
+        "name": "Latest archive archived events"
+      },
+      "archives_runs_0_deleted_event_count": {
+        "name": "Latest archive deleted events"
+      },
+      "archives_runs_0_archived_compressed_bytes": {
+        "name": "Latest archive compressed size"
+      },
+      "archives_runs_0_archived_uncompressed_bytes": {
+        "name": "Latest archive uncompressed size"
+      },
+      "inspection_items_0_status": {
+        "name": "Latest inspection state"
+      },
+      "inspection_items_0_totalfiles": {
+        "name": "Latest inspection files"
+      },
+      "inspection_items_0_sampledcount": {
+        "name": "Latest inspection sampled accounts"
+      },
+      "inspection_items_0_probesetcount": {
+        "name": "Latest inspection probe set"
+      },
+      "inspection_items_0_disabledcount": {
+        "name": "Latest inspection disabled accounts"
+      },
+      "inspection_items_0_enabledcount": {
+        "name": "Latest inspection enabled accounts"
+      },
+      "inspection_items_0_deletecount": {
+        "name": "Latest inspection delete actions"
+      },
+      "inspection_items_0_disablecount": {
+        "name": "Latest inspection disable actions"
+      },
+      "inspection_items_0_enablecount": {
+        "name": "Latest inspection enable actions"
+      },
+      "inspection_items_0_reauthcount": {
+        "name": "Latest inspection reauth actions"
+      },
+      "inspection_items_0_keepcount": {
+        "name": "Latest inspection keep actions"
+      },
+      "inspection_items_0_finishedatms": {
+        "name": "Latest inspection finished"
+      },
+      "actions_pendingcount": {
+        "name": "Pending account actions"
+      },
+      "cooldowns_items": {
+        "name": "Active quota cooldowns"
+      },
+      "prices_prices": {
+        "name": "Priced models"
+      },
+      "aliases_items": {
+        "name": "API key aliases"
+      },
+      "catalog_data": {
+        "name": "Advertised models"
+      },
+      "model_usage_models": {
+        "name": "Observed models"
+      },
+      "model_usage_sampled_events": {
+        "name": "Events in model sample"
+      },
+      "credentials_files": {
+        "name": "Configured credentials"
+      },
+      "provider_keys_count": {
+        "name": "Configured provider keys"
+      }
+    },
+    "binary_sensor": {
+      "status_databasemaintenance_required": {
+        "name": "Database maintenance required"
+      },
+      "status_databasemaintenance_performancedegraded": {
+        "name": "Database performance degraded"
+      },
+      "maintenance_readiness_migration_ready": {
+        "name": "Migration ready"
+      },
+      "maintenance_readiness_hourly_aggregate_ready": {
+        "name": "Hourly aggregates ready"
+      },
+      "maintenance_readiness_archive_delete_enabled": {
+        "name": "Archive deletion enabled"
+      },
+      "model_usage_truncated": {
+        "name": "Model sample truncated"
+      }
+    }
+  }
+}
